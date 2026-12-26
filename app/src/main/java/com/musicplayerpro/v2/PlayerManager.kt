@@ -1,24 +1,24 @@
 package com.musicplayerpro.v2
 
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import android.content.ComponentName
 import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
 class PlayerManager(context: Context) {
 
-    private val appContext = context.applicationContext
-
     private val controllerFuture: ListenableFuture<MediaController> =
         MediaController.Builder(
-            appContext,
+            context.applicationContext,
             SessionToken(
-                appContext,
-                ComponentName(appContext, PlaybackService::class.java)
+                context.applicationContext,
+                ComponentName(
+                    context.applicationContext,
+                    PlaybackService::class.java
+                )
             )
         ).buildAsync()
 
@@ -27,17 +27,7 @@ class PlayerManager(context: Context) {
             try {
                 val controller = controllerFuture.get()
 
-                val metadata = MediaMetadata.Builder()
-                    .setTitle(track.title)
-                    .setArtist(track.artist)
-                    .setAlbumTitle(track.album)
-                    .build()
-
-                val mediaItem = MediaItem.Builder()
-                    .setMediaId(track.id.toString())
-                    .setUri(track.contentUri)
-                    .setMediaMetadata(metadata)
-                    .build()
+                val mediaItem = MediaItem.fromUri(track.uri)
 
                 controller.setMediaItem(mediaItem)
                 controller.prepare()
@@ -54,15 +44,7 @@ class PlayerManager(context: Context) {
             try {
                 val controller = controllerFuture.get()
 
-                val mediaItem = MediaItem.Builder()
-                    .setUri(streamUrl)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(stationName)
-                            .setArtist("Radio")
-                            .build()
-                    )
-                    .build()
+                val mediaItem = MediaItem.fromUri(streamUrl)
 
                 controller.setMediaItem(mediaItem)
                 controller.prepare()

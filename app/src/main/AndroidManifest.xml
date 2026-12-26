@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -13,11 +14,10 @@
         android:maxSdkVersion="32" />
 
     <application
-        
         android:icon="@drawable/music_player_logo"
-android:roundIcon="@drawable/music_player_logo"
-        
-    
+        android:roundIcon="@drawable/music_player_logo"
+        android:label="Music Player Pro"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"

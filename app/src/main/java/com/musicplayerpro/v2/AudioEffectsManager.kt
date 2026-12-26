@@ -1,9 +1,8 @@
 package com.musicplayerpro.v2
 
-import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.BassBoost
 import android.media.audiofx.Virtualizer
-import android.util.Log
 
 class AudioEffectsManager {
 
@@ -11,47 +10,53 @@ class AudioEffectsManager {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
 
-    private var audioSessionId: Int = 0
-
-    fun initialize(sessionId: Int) {
+    fun initialize(audioSessionId: Int) {
         release()
 
-        if (sessionId == 0) return
-
-        audioSessionId = sessionId
+        if (audioSessionId <= 0) return
 
         try {
-            equalizer = Equalizer(0, sessionId).apply {
+            equalizer = Equalizer(0, audioSessionId).apply {
                 enabled = true
             }
+        } catch (_: Exception) {
+            equalizer = null
+        }
 
-            bassBoost = BassBoost(0, sessionId).apply {
+        try {
+            bassBoost = BassBoost(0, audioSessionId).apply {
                 enabled = true
             }
+        } catch (_: Exception) {
+            bassBoost = null
+        }
 
-            virtualizer = Virtualizer(0, sessionId).apply {
+        try {
+            virtualizer = Virtualizer(0, audioSessionId).apply {
                 enabled = true
             }
-
-        } catch (e: Exception) {
-            Log.e("AudioEffects", "Initialization failed", e)
-            release()
+        } catch (_: Exception) {
+            virtualizer = null
         }
     }
 
     fun getBandCount(): Int {
         return try {
             equalizer?.numberOfBands?.toInt() ?: 0
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             0
         }
     }
 
     fun getBandLevelRange(): Pair<Int, Int> {
-        val range = equalizer?.bandLevelRange
-        return if (range != null) {
-            Pair(range[0].toInt(), range[1].toInt())
-        } else {
+        return try {
+            val range = equalizer?.bandLevelRange
+            if (range != null) {
+                Pair(range[0].toInt(), range[1].toInt())
+            } else {
+                Pair(0, 0)
+            }
+        } catch (_: Exception) {
             Pair(0, 0)
         }
     }
@@ -63,71 +68,71 @@ class AudioEffectsManager {
             if (band in 0 until eq.numberOfBands.toInt()) {
                 val range = eq.bandLevelRange
 
-                val safeLevel = level.coerceIn(
-                    range[0].toInt(),
-                    range[1].toInt()
-                )
-
                 eq.setBandLevel(
                     band.toShort(),
-                    safeLevel.toShort()
+                    level.coerceIn(
+                        range[0].toInt(),
+                        range[1].toInt()
+                    ).toShort()
                 )
             }
-        } catch (e: Exception) {
-            Log.e("AudioEffects", "Band adjustment failed", e)
+        } catch (_: Exception) {
         }
     }
 
     fun getBandFrequency(band: Int): Int {
         return try {
-            (equalizer?.getCenterFreq(band.toShort()) ?: 0) / 1000
-        } catch (e: Exception) {
+            equalizer?.getCenterFreq(band.toShort())?.div(1000) ?: 0
+        } catch (_: Exception) {
             0
         }
     }
 
     fun setBassBoost(strength: Int) {
         try {
-            val boost = bassBoost ?: return
-
-            val value = strength.coerceIn(
-                0,
-                boost.roundedStrength.toInt().coerceAtLeast(1000)
+            bassBoost?.setStrength(
+                strength.coerceIn(0, 1000).toShort()
             )
-
-            boost.setStrength(value.toShort())
-        } catch (e: Exception) {
-            Log.e("AudioEffects", "Bass Boost failed", e)
+        } catch (_: Exception) {
         }
     }
 
     fun setVirtualizer(strength: Int) {
         try {
-            val effect = virtualizer ?: return
-
-            val value = strength.coerceIn(
-                0,
-                effect.roundedStrength.toInt().coerceAtLeast(1000)
+            virtualizer?.setStrength(
+                strength.coerceIn(0, 1000).toShort()
             )
+        } catch (_: Exception) {
+        }
+    }
 
-            effect.setStrength(value.toShort())
-        } catch (e: Exception) {
-            Log.e("AudioEffects", "Virtualizer failed", e)
+    fun setEnabled(enabled: Boolean) {
+        try {
+            equalizer?.enabled = enabled
+            bassBoost?.enabled = enabled
+            virtualizer?.enabled = enabled
+        } catch (_: Exception) {
         }
     }
 
     fun release() {
         try {
             equalizer?.release()
+        } catch (_: Exception) {
+        }
+
+        try {
             bassBoost?.release()
+        } catch (_: Exception) {
+        }
+
+        try {
             virtualizer?.release()
-        } catch (e: Exception) {
-            Log.e("AudioEffects", "Release failed", e)
+        } catch (_: Exception) {
         }
 
         equalizer = null
         bassBoost = null
         virtualizer = null
-        audioSessionId = 0
     }
 }

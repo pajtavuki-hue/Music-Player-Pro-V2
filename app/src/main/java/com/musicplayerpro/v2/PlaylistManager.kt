@@ -7,144 +7,136 @@ import org.json.JSONObject
 data class MusicPlaylist(
     val id: String,
     val name: String,
-    val trackIds: List<Long>
+    val trackIds: List<Long> = emptyList()
 )
 
-class PlaylistManager(context: Context) {
+object PlaylistManager {
 
-    private val preferences = context.getSharedPreferences(
-        "music_player_playlists",
-        Context.MODE_PRIVATE
-    )
+    private const val PREFS = "music_playlists"
+    private const val KEY = "playlists"
 
-    private fun loadJson(): JSONArray {
+    private fun getPrefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getPlaylists(context: Context): List<MusicPlaylist> {
+        val raw = getPrefs(context).getString(KEY, "[]") ?: "[]"
+
         return try {
-            JSONArray(
-                preferences.getString("playlists", "[]")
-            )
-        } catch (e: Exception) {
-            JSONArray()
-        }
-    }
+            val array = JSONArray(raw)
 
-    private fun saveJson(array: JSONArray) {
-        preferences.edit()
-            .putString("playlists", array.toString())
-            .apply()
-    }
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                val ids = item.optJSONArray("trackIds") ?: JSONArray()
 
-    fun getPlaylists(): List<MusicPlaylist> {
-        val array = loadJson()
-
-        return buildList {
-            for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
-                val tracks = item.optJSONArray("tracks")
-                    ?: JSONArray()
-
-                val ids = buildList {
-                    for (j in 0 until tracks.length()) {
-                        add(tracks.optLong(j))
+                MusicPlaylist(
+                    id = item.getString("id"),
+                    name = item.getString("name"),
+                    trackIds = (0 until ids.length()).map {
+                        ids.getLong(it)
                     }
-                }
-
-                add(
-                    MusicPlaylist(
-                        id = item.getString("id"),
-                        name = item.getString("name"),
-                        trackIds = ids
-                    )
                 )
             }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
-    fun createPlaylist(name: String): String {
-        if (name.isBlank()) return ""
+    fun create(
+        context: Context,
+        name: String
+    ): MusicPlaylist? {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return null
 
-        val array = loadJson()
-        val id = System.currentTimeMillis().toString()
+        val playlists = getPlaylists(context).toMutableList()
 
-        val playlist = JSONObject().apply {
-            put("id", id)
-            put("name", name.trim())
-            put("tracks", JSONArray())
-        }
+        val playlist = MusicPlaylist(
+            id = System.currentTimeMillis().toString(),
+            name = cleanName
+        )
 
-        array.put(playlist)
-        saveJson(array)
+        playlists.add(playlist)
+        save(context, playlists)
 
-        return id
+        return playlist
     }
 
-    fun addTrack(playlistId: String, trackId: Long) {
-        updatePlaylist(playlistId) { playlist ->
-            val tracks = playlist.optJSONArray("tracks")
-                ?: JSONArray()
-
-            val exists = (0 until tracks.length())
-                .any { tracks.optLong(it) == trackId }
-
-            if (!exists) tracks.put(trackId)
-
-            playlist.put("tracks", tracks)
-        }
-    }
-
-    fun removeTrack(playlistId: String, trackId: Long) {
-        updatePlaylist(playlistId) { playlist ->
-            val oldTracks = playlist.optJSONArray("tracks")
-                ?: JSONArray()
-
-            val newTracks = JSONArray()
-
-            for (i in 0 until oldTracks.length()) {
-                val id = oldTracks.optLong(i)
-                if (id != trackId) newTracks.put(id)
-            }
-
-            playlist.put("tracks", newTracks)
-        }
-    }
-
-    fun renamePlaylist(playlistId: String, newName: String) {
-        if (newName.isBlank()) return
-
-        updatePlaylist(playlistId) { playlist ->
-            playlist.put("name", newName.trim())
-        }
-    }
-
-    fun deletePlaylist(playlistId: String) {
-        val oldArray = loadJson()
-        val newArray = JSONArray()
-
-        for (i in 0 until oldArray.length()) {
-            val item = oldArray.getJSONObject(i)
-
-            if (item.optString("id") != playlistId) {
-                newArray.put(item)
-            }
-        }
-
-        saveJson(newArray)
-    }
-
-    private fun updatePlaylist(
+    fun rename(
+        context: Context,
         playlistId: String,
-        update: (JSONObject) -> Unit
+        newName: String
     ) {
-        val array = loadJson()
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return
 
-        for (i in 0 until array.length()) {
-            val playlist = array.getJSONObject(i)
-
-            if (playlist.optString("id") == playlistId) {
-                update(playlist)
-                break
-            }
+        val updated = getPlaylists(context).map {
+            if (it.id == playlistId) it.copy(name = cleanName) else it
         }
 
-        saveJson(array)
+        save(context, updated)
+    }
+
+    fun delete(context: Context, playlistId: String) {
+        save(
+            context,
+            getPlaylists(context).filterNot { it.id == playlistId }
+        )
+    }
+
+    fun addTrack(
+        context: Context,
+        playlistId: String,
+        trackId: Long
+    ) {
+        val updated = getPlaylists(context).map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(
+                    trackIds = (playlist.trackIds + trackId).distinct()
+                )
+            } else playlist
+        }
+
+        save(context, updated)
+    }
+
+    fun removeTrack(
+        context: Context,
+        playlistId: String,
+        trackId: Long
+    ) {
+        val updated = getPlaylists(context).map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(
+                    trackIds = playlist.trackIds.filterNot { it == trackId }
+                )
+            } else playlist
+        }
+
+        save(context, updated)
+    }
+
+    private fun save(
+        context: Context,
+        playlists: List<MusicPlaylist>
+    ) {
+        val array = JSONArray()
+
+        playlists.forEach { playlist ->
+            val ids = JSONArray()
+
+            playlist.trackIds.forEach { ids.put(it) }
+
+            array.put(
+                JSONObject().apply {
+                    put("id", playlist.id)
+                    put("name", playlist.name)
+                    put("trackIds", ids)
+                }
+            )
+        }
+
+        getPrefs(context).edit()
+            .putString(KEY, array.toString())
+            .apply()
     }
 }

@@ -5,12 +5,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 object RadioBrowser {
-
-    private const val API =
-        "https://de1.api.radio-browser.info/json"
 
     suspend fun searchStations(
         query: String = "",
@@ -18,75 +14,78 @@ object RadioBrowser {
         limit: Int = 100
     ): List<RadioStation> = withContext(Dispatchers.IO) {
 
-        val params = mutableListOf<String>()
-
-        if (query.isNotBlank()) {
-            params.add(
-                "name=${URLEncoder.encode(query, "UTF-8")}"
-            )
-        }
-
-        if (countryCode.isNotBlank()) {
-            params.add(
-                "countrycode=${URLEncoder.encode(countryCode, "UTF-8")}"
-            )
-        }
-
-        params.add("hidebroken=true")
-        params.add("order=clickcount")
-        params.add("reverse=true")
-        params.add("limit=$limit")
-
-        val endpoint =
-            "$API/stations/search?${params.joinToString("&")}"
-
-        val connection =
-            URL(endpoint).openConnection() as HttpURLConnection
+        var connection: HttpURLConnection? = null
 
         try {
-            connection.requestMethod = "GET"
+            val parameters = buildString {
+                append("?hidebroken=true")
+                append("&order=clickcount")
+                append("&reverse=true")
+                append("&limit=${limit.coerceIn(1, 200)}")
+
+                if (query.isNotBlank()) {
+                    append("&name=${java.net.URLEncoder.encode(query, "UTF-8")}")
+                }
+
+                if (countryCode.isNotBlank()) {
+                    append("&countrycode=${java.net.URLEncoder.encode(countryCode, "UTF-8")}")
+                }
+            }
+
+            val url = URL(
+                "https://de1.api.radio-browser.info/json/stations/search$parameters"
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+
             connection.connectTimeout = 10000
             connection.readTimeout = 15000
+            connection.requestMethod = "GET"
             connection.setRequestProperty(
                 "User-Agent",
                 "MusicPlayerProV2/1.0"
             )
+
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                return@withContext emptyList()
+            }
 
             val response = connection.inputStream
                 .bufferedReader()
                 .use { it.readText() }
 
             val json = JSONArray(response)
+            val stations = mutableListOf<RadioStation>()
 
-            buildList {
-                for (i in 0 until json.length()) {
-                    val item = json.getJSONObject(i)
+            for (i in 0 until json.length()) {
+                val item = json.getJSONObject(i)
 
-                    val streamUrl =
-                        item.optString("url_resolved")
-                            .ifBlank {
-                                item.optString("url")
-                            }
+                val streamUrl = item.optString("url_resolved")
+                    .ifBlank { item.optString("url") }
 
-                    if (streamUrl.isBlank()) continue
+                if (streamUrl.isBlank()) continue
 
-                    add(
-                        RadioStation(
-                            id = item.optString("stationuuid"),
-                            name = item.optString("name"),
-                            country = item.optString("country"),
-                            countryCode = item.optString("countrycode"),
-                            genre = item.optString("tags"),
-                            streamUrl = streamUrl,
-                            logoUrl = item.optString("favicon"),
-                            homepage = item.optString("homepage")
-                        )
+                stations.add(
+                    RadioStation(
+                        id = item.optString("stationuuid"),
+                        name = item.optString("name"),
+                        country = item.optString("country"),
+                        countryCode = item.optString("countrycode"),
+                        genre = item.optString("tags"),
+                        streamUrl = streamUrl,
+                        logoUrl = item.optString("favicon"),
+                        homepage = item.optString("homepage")
                     )
-                }
+                )
             }
 
+            stations
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
     }
 }

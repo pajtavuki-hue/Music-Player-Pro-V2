@@ -5,61 +5,69 @@ import androidx.compose.ui.graphics.Color
 
 data class PlayerTheme(
     val name: String,
-    val primary: Color,
-    val secondary: Color
+    val color: Color
 )
 
-object PlayerThemes {
+object SettingsManager {
 
     val themes = listOf(
-        PlayerTheme("Neon Red", Color(0xFFFF1744), Color(0xFFFF5252)),
-        PlayerTheme("Neon Green", Color(0xFF00FF45), Color(0xFF8DFF00)),
-        PlayerTheme("Laser Blue", Color(0xFF00C8FF), Color(0xFF4D7DFF)),
-        PlayerTheme("Cyber Purple", Color(0xFFA100FF), Color(0xFFED45FF)),
-        PlayerTheme("Electric Pink", Color(0xFFFF007F), Color(0xFFFF4FD8)),
-        PlayerTheme("Turbo Orange", Color(0xFFFF4B00), Color(0xFFFFB000)),
-        PlayerTheme("Acid Yellow", Color(0xFFD8FF00), Color(0xFFA0FF00)),
-        PlayerTheme("Neon Cyan", Color(0xFF00FFE1), Color(0xFF00AAFF)),
-        PlayerTheme("Ruby Neon", Color(0xFFFF003C), Color(0xFFFF477E)),
-        PlayerTheme("Arctic Ice", Color(0xFF55EAFF), Color(0xFFB5FFFF))
-    )
-}
-
-class SettingsManager(context: Context) {
-
-    private val preferences = context.getSharedPreferences(
-        "music_player_settings",
-        Context.MODE_PRIVATE
+        PlayerTheme("Neon Red", Color(0xFFFF2020)),
+        PlayerTheme("Neon Green", Color(0xFF00E676)),
+        PlayerTheme("Neon Blue", Color(0xFF2979FF)),
+        PlayerTheme("Neon Purple", Color(0xFFB388FF)),
+        PlayerTheme("Neon Pink", Color(0xFFFF4081)),
+        PlayerTheme("Neon Orange", Color(0xFFFF9100)),
+        PlayerTheme("Neon Yellow", Color(0xFFFFFF00)),
+        PlayerTheme("Neon Cyan", Color(0xFF00E5FF)),
+        PlayerTheme("Ruby", Color(0xFFE0115F)),
+        PlayerTheme("Arctic Ice", Color(0xFF80D8FF))
     )
 
-    fun getThemeIndex(): Int =
-        preferences.getInt("theme_index", 0)
+    private const val PREFS = "player_settings"
+    private const val THEME = "theme_index"
+    private const val DARK_MODE = "dark_mode"
+    private const val LANGUAGE = "language"
 
-    fun setThemeIndex(index: Int) {
-        if (index in PlayerThemes.themes.indices) {
-            preferences.edit()
-                .putInt("theme_index", index)
-                .apply()
-        }
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getThemeIndex(context: Context): Int {
+        return prefs(context).getInt(THEME, 0)
+            .coerceIn(themes.indices)
     }
 
-    fun isDarkMode(): Boolean =
-        preferences.getBoolean("dark_mode", true)
-
-    fun setDarkMode(enabled: Boolean) {
-        preferences.edit()
-            .putBoolean("dark_mode", enabled)
+    fun setThemeIndex(context: Context, index: Int) {
+        prefs(context).edit()
+            .putInt(THEME, index.coerceIn(themes.indices))
             .apply()
     }
 
-    fun getLanguage(): String =
-        preferences.getString("language", "hr") ?: "hr"
+    fun getTheme(context: Context): PlayerTheme {
+        return themes[getThemeIndex(context)]
+    }
 
-    fun setLanguage(language: String) {
-        if (language in listOf("hr", "de", "en")) {
-            preferences.edit()
-                .putString("language", language)
-                .apply()
+    fun isDarkMode(context: Context): Boolean {
+        return prefs(context).getBoolean(DARK_MODE, true)
+    }
+
+    fun setDarkMode(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(DARK_MODE, enabled)
+            .apply()
+    }
+
+    fun getLanguage(context: Context): String {
+        return prefs(context).getString(LANGUAGE, "hr") ?: "hr"
+    }
+
+    fun setLanguage(context: Context, language: String) {
+        val validLanguage = when (language.lowercase()) {
+            "hr", "de", "en" -> language.lowercase()
+            else -> "hr"
         }
+
+        prefs(context).edit()
+            .putString(LANGUAGE, validLanguage)
+            .apply()
     }
 }

@@ -1,11 +1,11 @@
 package com.musicplayerpro.v2
 
-import android.content.ComponentName
-import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import android.content.ComponentName
+import android.content.Context
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
@@ -13,19 +13,13 @@ class PlayerManager(context: Context) {
 
     private val appContext = context.applicationContext
 
-    private val sessionToken = SessionToken(
-        appContext,
-        ComponentName(
-            appContext,
-            PlaybackService::class.java
-        )
-    )
-
-    private val controllerFuture:
-        ListenableFuture<MediaController> =
+    private val controllerFuture: ListenableFuture<MediaController> =
         MediaController.Builder(
             appContext,
-            sessionToken
+            SessionToken(
+                appContext,
+                ComponentName(appContext, PlaybackService::class.java)
+            )
         ).buildAsync()
 
     fun playTrack(track: MusicTrack) {
@@ -40,7 +34,8 @@ class PlayerManager(context: Context) {
                     .build()
 
                 val mediaItem = MediaItem.Builder()
-                    .setUri(track.uri)
+                    .setMediaId(track.id.toString())
+                    .setUri(track.contentUri)
                     .setMediaMetadata(metadata)
                     .build()
 
@@ -48,8 +43,33 @@ class PlayerManager(context: Context) {
                 controller.prepare()
                 controller.play()
 
-            } catch (exception: Exception) {
-                exception.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }, MoreExecutors.directExecutor())
+    }
+
+    fun playRadio(streamUrl: String, stationName: String) {
+        controllerFuture.addListener({
+            try {
+                val controller = controllerFuture.get()
+
+                val mediaItem = MediaItem.Builder()
+                    .setUri(streamUrl)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(stationName)
+                            .setArtist("Radio")
+                            .build()
+                    )
+                    .build()
+
+                controller.setMediaItem(mediaItem)
+                controller.prepare()
+                controller.play()
+
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }, MoreExecutors.directExecutor())
     }
@@ -58,8 +78,8 @@ class PlayerManager(context: Context) {
         controllerFuture.addListener({
             try {
                 controllerFuture.get().pause()
-            } catch (exception: Exception) {
-                exception.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }, MoreExecutors.directExecutor())
     }
@@ -68,8 +88,8 @@ class PlayerManager(context: Context) {
         controllerFuture.addListener({
             try {
                 controllerFuture.get().play()
-            } catch (exception: Exception) {
-                exception.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }, MoreExecutors.directExecutor())
     }
@@ -78,8 +98,8 @@ class PlayerManager(context: Context) {
         controllerFuture.addListener({
             try {
                 controllerFuture.get().seekToNext()
-            } catch (exception: Exception) {
-                exception.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }, MoreExecutors.directExecutor())
     }
@@ -88,8 +108,8 @@ class PlayerManager(context: Context) {
         controllerFuture.addListener({
             try {
                 controllerFuture.get().seekToPrevious()
-            } catch (exception: Exception) {
-                exception.printStackTrace()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }, MoreExecutors.directExecutor())
     }

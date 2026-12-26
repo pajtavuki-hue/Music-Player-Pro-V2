@@ -1,16 +1,15 @@
 package com.musicplayerpro.v2
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,403 +18,613 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
-private val NeonRed = Color(0xFFFF1744)
-private val NeonDark = Color(0xFF080808)
-private val SecondaryText = Color(0xFF999999)
+private val Background = Color(0xFF080808)
+private val CardColor = Color(0xFF181818)
+private val NeonRed = Color(0xFFFF2020)
+private val SecondaryText = Color(0xFFAAAAAA)
 
 @Composable
 fun MusicPlayerApp() {
 
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var isFavorite by remember { mutableStateOf(false) }
-    var shuffle by remember { mutableStateOf(false) }
-    var repeat by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
-    val tabs = listOf(
-        "Home", "Music", "Radio",
-        "Favorites", "Playlist", "Settings"
-    )
+    val playerManager = remember {
+        PlayerManager(context)
+    }
 
-    val icons = listOf(
-        Icons.Default.Home,
-        Icons.Default.MusicNote,
-        Icons.Default.Radio,
-        Icons.Default.Favorite,
-        Icons.Default.QueueMusic,
-        Icons.Default.Settings
-    )
+    var tracks by remember {
+        mutableStateOf<List<MusicTrack>>(emptyList())
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NeonDark)
-            .padding(horizontal = 16.dp)
-    ) {
+    var selectedTab by remember {
+        mutableStateOf(0)
+    }
 
-        // HEADER
+    var isPlaying by remember {
+        mutableStateOf(false)
+    }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    "NOW PLAYING",
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
+    var currentTitle by remember {
+        mutableStateOf("Music Player Pro")
+    }
 
-                Text(
-                    "MUSIC PLAYER PRO",
-                    color = SecondaryText,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp
-                )
-            }
+    var currentArtist by remember {
+        mutableStateOf("Odaberi pjesmu")
+    }
 
-            IconButton(onClick = {}) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "More",
-                    tint = Color.White
-                )
-            }
+    var currentPosition by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var duration by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var searchText by remember {
+        mutableStateOf("")
+    }
+
+    var isShuffle by remember {
+        mutableStateOf(false)
+    }
+
+    var repeatMode by remember {
+        mutableIntStateOf(0)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            playerManager.release()
         }
+    }
 
-        // ALBUM COVER - RESPONSIVE
+    LaunchedEffect(Unit) {
+        playerManager.onConnected {
+            tracks = MusicLibrary.loadTracks(context)
+        }
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(vertical = 5.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF48000E),
-                            Color(0xFF170006),
-                            Color.Black
+    LaunchedEffect(playerManager) {
+        while (true) {
+            isPlaying = playerManager.isPlaying()
+
+            val item = playerManager.getCurrentMediaItem()
+
+            if (item != null) {
+                currentTitle = item.mediaMetadata.title?.toString()
+                    ?: "Nepoznata pjesma"
+
+                currentArtist = item.mediaMetadata.artist?.toString()
+                    ?: "Nepoznat izvođač"
+
+                duration = playerManager.getDuration()
+                    .coerceAtLeast(0L).toFloat()
+
+                currentPosition = playerManager.getCurrentPosition()
+                    .coerceAtLeast(0L).toFloat()
+            }
+
+            delay(500)
+        }
+    }
+
+    val filteredTracks = remember(tracks, searchText) {
+        MusicSearch.filter(tracks, searchText)
+    }
+
+    Scaffold(
+        containerColor = Background,
+        bottomBar = {
+            NavigationBar(
+                containerColor = Color(0xFF111111),
+                contentColor = Color.White
+            ) {
+                val tabs = listOf(
+                    "Glazba" to Icons.Default.MusicNote,
+                    "Radio" to Icons.Default.Radio,
+                    "Favoriti" to Icons.Default.Favorite,
+                    "Playliste" to Icons.Default.QueueMusic,
+                    "Postavke" to Icons.Default.Settings
+                )
+
+                tabs.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = {
+                            Icon(tab.second, contentDescription = tab.first)
+                        },
+                        label = {
+                            Text(tab.first, fontSize = 10.sp)
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = NeonRed,
+                            selectedTextColor = NeonRed,
+                            indicatorColor = Color(0xFF351010),
+                            unselectedIconColor = SecondaryText,
+                            unselectedTextColor = SecondaryText
                         )
                     )
-                )
-                .border(
-                    1.dp,
-                    NeonRed.copy(alpha = 0.8f),
-                    RoundedCornerShape(24.dp)
-                ),
-            contentAlignment = Alignment.Center
+                }
+            }
+        }
+    ) { padding ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(Background)
+                .padding(horizontal = 16.dp)
         ) {
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(
+                    Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = NeonRed,
+                    modifier = Modifier.size(34.dp)
+                )
 
-                // Equalizer logo placeholder
+                Spacer(Modifier.width(10.dp))
 
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth(0.82f)
-                        .weight(1f)
-                ) {
-                    val barCount = 9
-                    val spacing = size.width / (barCount * 1.8f)
-                    val barWidth = spacing * 0.65f
-                    val centerY = size.height / 2
-
-                    val heights = listOf(
-                        0.25f, 0.45f, 0.70f,
-                        0.95f, 0.65f, 0.95f,
-                        0.70f, 0.45f, 0.25f
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "MUSIC PLAYER",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
                     )
 
-                    heights.forEachIndexed { index, height ->
-                        val x = index * spacing * 1.8f +
-                            spacing * 0.5f
+                    Text(
+                        "PRO V2",
+                        color = NeonRed,
+                        fontSize = 11.sp,
+                        letterSpacing = 3.sp
+                    )
+                }
 
-                        drawLine(
-                            color = NeonRed,
-                            start = androidx.compose.ui.geometry.Offset(
-                                x, centerY - size.height * height * 0.35f
-                            ),
-                            end = androidx.compose.ui.geometry.Offset(
-                                x, centerY + size.height * height * 0.35f
-                            ),
-                            strokeWidth = barWidth,
-                            cap = StrokeCap.Round
+                IconButton(onClick = {
+                    selectedTab = 4
+                }) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Postavke",
+                        tint = Color.White
+                    )
+                }
+            }
+
+            when (selectedTab) {
+
+                0 -> {
+                    Text(
+                        "MOJA GLAZBA",
+                        color = NeonRed,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text("Pretraži pjesme...", color = SecondaryText)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = NeonRed
+                            )
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = NeonRed,
+                            unfocusedBorderColor = Color.DarkGray,
+                            cursorColor = NeonRed
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        "${tracks.size} pjesama na uređaju",
+                        color = SecondaryText,
+                        fontSize = 12.sp
+                    )
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(filteredTracks) { track ->
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        CardColor,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        playerManager.playTrack(
+                                            track,
+                                            tracks
+                                        )
+                                    }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+
+                                Icon(
+                                    Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    tint = NeonRed,
+                                    modifier = Modifier.size(30.dp)
+                                )
+
+                                Spacer(Modifier.width(12.dp))
+
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        track.title,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+
+                                    Text(
+                                        track.artist,
+                                        color = SecondaryText,
+                                        fontSize = 12.sp,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = "Reproducir",
+                                    tint = NeonRed
+                                )
+                            }
+                        }
+                    }
+                }
+
+                1 -> {
+                    Text(
+                        "INTERNETSKI RADIO",
+                        color = NeonRed,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        "Radio katalog ćemo povezati u sljedećem koraku.",
+                        color = SecondaryText
+                    )
+                }
+
+                2 -> {
+                    Text(
+                        "OMILJENO",
+                        color = NeonRed,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(15.dp))
+
+                    val favorites = tracks.filter {
+                        FavoritesManager.isFavorite(
+                            context,
+                            it.id.toString()
+                        )
+                    }
+
+                    LazyColumn {
+                        items(favorites) { track ->
+                            Text(
+                                "${track.title} – ${track.artist}",
+                                color = Color.White,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        playerManager.playTrack(track, tracks)
+                                    }
+                                    .padding(12.dp)
+                            )
+                        }
+                    }
+                }
+
+                3 -> {
+                    Text(
+                        "MOJE PLAYLISTE",
+                        color = NeonRed,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(15.dp))
+
+                    Text(
+                        "Upravljanje playlistama povezujemo u sljedećoj fazi.",
+                        color = SecondaryText
+                    )
+                }
+
+                4 -> {
+                    Text(
+                        "POSTAVKE",
+                        color = NeonRed,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        "Music Player Pro V2",
+                        color = Color.White,
+                        fontSize = 18.sp
+                    )
+
+                    Text(
+                        "Verzija 1.0",
+                        color = SecondaryText
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        "Premium crveni neon dizajn",
+                        color = NeonRed
+                    )
+                }
+            }
+
+            if (selectedTab == 0) {
+
+                HorizontalDivider(
+                    color = Color.DarkGray,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+
+                Text(
+                    "NOW PLAYING",
+                    color = NeonRed,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    AnimatedEqualizer(
+                        isPlaying = isPlaying
+                    )
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            currentTitle,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Text(
+                            currentArtist,
+                            color = SecondaryText,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    IconButton(onClick = {
+                        val item = playerManager.getCurrentMediaItem()
+                        val id = item?.mediaId?.toLongOrNull()
+
+                        val track = tracks.find { it.id == id }
+
+                        if (track != null) {
+                            if (FavoritesManager.isFavorite(
+                                    context,
+                                    track.id.toString()
+                                )
+                            ) {
+                                FavoritesManager.remove(
+                                    context,
+                                    track.id.toString()
+                                )
+                            } else {
+                                FavoritesManager.add(
+                                    context,
+                                    track.id.toString()
+                                )
+                            }
+                        }
+                    }) {
+                        Icon(
+                            Icons.Default.FavoriteBorder,
+                            contentDescription = "Favorit",
+                            tint = NeonRed
                         )
                     }
                 }
 
-                Text(
-                    "MUSIC PLAYER PRO",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
-                    letterSpacing = 3.sp,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-            }
-        }
-
-        // TRACK INFORMATION
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    "Midnight Drive",
-                    color = Color.White,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    "Neon Avenue",
-                    color = SecondaryText,
-                    fontSize = 17.sp
-                )
-            }
-
-            IconButton(
-                onClick = { isFavorite = !isFavorite }
-            ) {
-                Icon(
-                    if (isFavorite)
-                        Icons.Default.Favorite
-                    else
-                        Icons.Default.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    tint = if (isFavorite) NeonRed else Color.White,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
-
-        // ANIMATED EQUALIZER
-
-        EqualizerAnimation(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(42.dp)
-                .padding(vertical = 4.dp)
-        )
-
-        // PROGRESS BAR
-
-        var progress by remember { mutableFloatStateOf(0.36f) }
-
-        Slider(
-            value = progress,
-            onValueChange = { progress = it },
-            colors = SliderDefaults.colors(
-                thumbColor = NeonRed,
-                activeTrackColor = NeonRed,
-                inactiveTrackColor = Color.DarkGray
-            ),
-            modifier = Modifier.height(32.dp)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("1:24", color = SecondaryText, fontSize = 12.sp)
-            Text("3:48", color = SecondaryText, fontSize = 12.sp)
-        }
-
-        // PLAYBACK CONTROLS
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            IconButton(onClick = { shuffle = !shuffle }) {
-                Icon(
-                    Icons.Default.Shuffle,
-                    contentDescription = "Shuffle",
-                    tint = if (shuffle) NeonRed else Color.White,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-
-            IconButton(onClick = {}) {
-                Icon(
-                    Icons.Default.SkipPrevious,
-                    contentDescription = "Previous",
-                    tint = Color.White,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                NeonRed,
-                                Color(0xFF990020)
-                            )
-                        )
-                    )
-                    .clickable {
-                        isPlaying = !isPlaying
+                Slider(
+                    value = currentPosition.coerceIn(
+                        0f,
+                        duration.coerceAtLeast(1f)
+                    ),
+                    onValueChange = {
+                        currentPosition = it
                     },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (isPlaying)
-                        Icons.Default.Pause
-                    else
-                        Icons.Default.PlayArrow,
-                    contentDescription = "Play Pause",
-                    tint = Color.White,
-                    modifier = Modifier.size(42.dp)
-                )
-            }
-
-            IconButton(onClick = {}) {
-                Icon(
-                    Icons.Default.SkipNext,
-                    contentDescription = "Next",
-                    tint = Color.White,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-
-            IconButton(onClick = { repeat = !repeat }) {
-                Icon(
-                    Icons.Default.Repeat,
-                    contentDescription = "Repeat",
-                    tint = if (repeat) NeonRed else Color.White,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // BOTTOM NAVIGATION
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(65.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            tabs.forEachIndexed { index, title ->
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable {
-                            selectedTab = index
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-
-                    Icon(
-                        icons[index],
-                        contentDescription = title,
-                        tint = if (selectedTab == index)
-                            NeonRed else SecondaryText,
-                        modifier = Modifier.size(22.dp)
+                    onValueChangeFinished = {
+                        playerManager.seekTo(currentPosition.toLong())
+                    },
+                    valueRange = 0f..duration.coerceAtLeast(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = NeonRed,
+                        activeTrackColor = NeonRed,
+                        inactiveTrackColor = Color.DarkGray
                     )
+                )
 
-                    Spacer(modifier = Modifier.height(3.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        formatPlayerTime(currentPosition.toLong()),
+                        color = SecondaryText,
+                        fontSize = 11.sp
+                    )
 
                     Text(
-                        title,
-                        color = if (selectedTab == index)
-                            NeonRed else SecondaryText,
-                        fontSize = 9.sp,
-                        maxLines = 1
+                        formatPlayerTime(duration.toLong()),
+                        color = SecondaryText,
+                        fontSize = 11.sp
                     )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    IconButton(onClick = {
+                        isShuffle = !isShuffle
+                        playerManager.setShuffle(isShuffle)
+                    }) {
+                        Icon(
+                            Icons.Default.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (isShuffle) NeonRed else SecondaryText
+                        )
+                    }
+
+                    IconButton(onClick = {
+                        playerManager.previous()
+                    }) {
+                        Icon(
+                            Icons.Default.SkipPrevious,
+                            contentDescription = "Prethodna",
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+
+                    FloatingActionButton(
+                        onClick = {
+                            playerManager.togglePlayPause()
+                            isPlaying = !isPlaying
+                        },
+                        containerColor = NeonRed,
+                        contentColor = Color.White,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause
+                            else Icons.Default.PlayArrow,
+                            contentDescription = "Play/Pause",
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    IconButton(onClick = {
+                        playerManager.next()
+                    }) {
+                        Icon(
+                            Icons.Default.SkipNext,
+                            contentDescription = "Sljedeća",
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+
+                    IconButton(onClick = {
+                        repeatMode = (repeatMode + 1) % 3
+                        playerManager.setRepeatMode(repeatMode)
+                    }) {
+                        Icon(
+                            Icons.Default.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (repeatMode != 0) NeonRed else SecondaryText
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
     }
 }
 
-// ANIMATED EQUALIZER
-
 @Composable
-fun EqualizerAnimation(
-    modifier: Modifier = Modifier
-) {
+private fun AnimatedEqualizer(isPlaying: Boolean) {
+
     val transition = rememberInfiniteTransition(label = "equalizer")
 
-    val levels = (0..15).map { index ->
+    val bars = (0..4).map { index ->
         transition.animateFloat(
-            initialValue = 0.15f,
-            targetValue = 0.35f + (index % 4) * 0.15f,
+            initialValue = 5f,
+            targetValue = if (isPlaying) 25f + index * 3f else 5f,
             animationSpec = infiniteRepeatable(
                 animation = tween(
-                    durationMillis = 250 + index * 35,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 350 + index * 120
                 ),
                 repeatMode = RepeatMode.Reverse
             ),
-            label = "bar_$index"
+            label = "bar$index"
         )
     }
 
-    Canvas(modifier = modifier) {
-        val barWidth = size.width / 45f
-        val gap = barWidth * 1.8f
-
-        levels.forEachIndexed { index, level ->
-            val height = size.height * level.value
-
-            val x = index * (barWidth + gap)
-
-            drawLine(
-                color = NeonRed,
-                start = androidx.compose.ui.geometry.Offset(
-                    x, (size.height - height) / 2
-                ),
-                end = androidx.compose.ui.geometry.Offset(
-                    x, (size.height + height) / 2
-                ),
-                strokeWidth = barWidth,
-                cap = StrokeCap.Round
+    Row(
+        modifier = Modifier.height(35.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        bars.forEach { bar ->
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .height(bar.value.dp)
+                    .background(NeonRed, RoundedCornerShape(4.dp))
             )
         }
     }
+}
+
+private fun formatPlayerTime(milliseconds: Long): String {
+    val seconds = (milliseconds / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(seconds / 60, seconds % 60)
 }

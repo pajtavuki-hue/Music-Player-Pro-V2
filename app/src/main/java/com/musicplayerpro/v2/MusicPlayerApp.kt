@@ -33,57 +33,22 @@ private val SecondaryText = Color(0xFFAAAAAA)
 
 @Composable
 fun MusicPlayerApp() {
-
     val context = LocalContext.current
+    val playerManager = remember { PlayerManager(context) }
 
-    val playerManager = remember {
-        PlayerManager(context)
-    }
+    var tracks by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var currentTitle by remember { mutableStateOf("Music Player Pro") }
+    var currentArtist by remember { mutableStateOf("Odaberi pjesmu") }
+    var currentPosition by remember { mutableFloatStateOf(0f) }
+    var duration by remember { mutableFloatStateOf(0f) }
+    var searchText by remember { mutableStateOf("") }
+    var isShuffle by remember { mutableStateOf(false) }
+    var repeatMode by remember { mutableIntStateOf(0) }
 
-    var tracks by remember {
-        mutableStateOf<List<MusicTrack>>(emptyList())
-    }
-
-    var selectedTab by remember {
-        mutableStateOf(0)
-    }
-
-    var isPlaying by remember {
-        mutableStateOf(false)
-    }
-
-    var currentTitle by remember {
-        mutableStateOf("Music Player Pro")
-    }
-
-    var currentArtist by remember {
-        mutableStateOf("Odaberi pjesmu")
-    }
-
-    var currentPosition by remember {
-        mutableFloatStateOf(0f)
-    }
-
-    var duration by remember {
-        mutableFloatStateOf(0f)
-    }
-
-    var searchText by remember {
-        mutableStateOf("")
-    }
-
-    var isShuffle by remember {
-        mutableStateOf(false)
-    }
-
-    var repeatMode by remember {
-        mutableIntStateOf(0)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            playerManager.release()
-        }
+    DisposableEffect(playerManager) {
+        onDispose { playerManager.release() }
     }
 
     LaunchedEffect(Unit) {
@@ -95,29 +60,28 @@ fun MusicPlayerApp() {
     LaunchedEffect(playerManager) {
         while (true) {
             isPlaying = playerManager.isPlaying()
-
             val item = playerManager.getCurrentMediaItem()
 
             if (item != null) {
                 currentTitle = item.mediaMetadata.title?.toString()
                     ?: "Nepoznata pjesma"
-
                 currentArtist = item.mediaMetadata.artist?.toString()
                     ?: "Nepoznat izvođač"
-
-                duration = playerManager.getDuration()
-                    .coerceAtLeast(0L).toFloat()
-
+                duration = playerManager.getDuration().coerceAtLeast(0L).toFloat()
                 currentPosition = playerManager.getCurrentPosition()
                     .coerceAtLeast(0L).toFloat()
             }
-
             delay(500)
         }
     }
 
-    val filteredTracks = remember(tracks, searchText) {
-        MusicSearch.filter(tracks, searchText)
+    val filteredTracks: List<MusicTrack> = remember(tracks, searchText) {
+        if (searchText.isBlank()) tracks
+        else tracks.filter { track ->
+            track.title.contains(searchText, ignoreCase = true) ||
+            track.artist.contains(searchText, ignoreCase = true) ||
+            track.album.contains(searchText, ignoreCase = true)
+        }
     }
 
     Scaffold(
@@ -139,12 +103,8 @@ fun MusicPlayerApp() {
                     NavigationBarItem(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        icon = {
-                            Icon(tab.second, contentDescription = tab.first)
-                        },
-                        label = {
-                            Text(tab.first, fontSize = 10.sp)
-                        },
+                        icon = { Icon(tab.second, contentDescription = tab.first) },
+                        label = { Text(tab.first, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = NeonRed,
                             selectedTextColor = NeonRed,
@@ -157,7 +117,6 @@ fun MusicPlayerApp() {
             }
         }
     ) { padding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -165,7 +124,6 @@ fun MusicPlayerApp() {
                 .background(Background)
                 .padding(horizontal = 16.dp)
         ) {
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,9 +136,7 @@ fun MusicPlayerApp() {
                     tint = NeonRed,
                     modifier = Modifier.size(34.dp)
                 )
-
                 Spacer(Modifier.width(10.dp))
-
                 Column(Modifier.weight(1f)) {
                     Text(
                         "MUSIC PLAYER",
@@ -188,7 +144,6 @@ fun MusicPlayerApp() {
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold
                     )
-
                     Text(
                         "PRO V2",
                         color = NeonRed,
@@ -196,10 +151,7 @@ fun MusicPlayerApp() {
                         letterSpacing = 3.sp
                     )
                 }
-
-                IconButton(onClick = {
-                    selectedTab = 4
-                }) {
+                IconButton(onClick = { selectedTab = 4 }) {
                     Icon(
                         Icons.Default.Settings,
                         contentDescription = "Postavke",
@@ -209,7 +161,6 @@ fun MusicPlayerApp() {
             }
 
             when (selectedTab) {
-
                 0 -> {
                     Text(
                         "MOJA GLAZBA",
@@ -217,7 +168,6 @@ fun MusicPlayerApp() {
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
-
                     Spacer(Modifier.height(10.dp))
 
                     OutlinedTextField(
@@ -228,11 +178,7 @@ fun MusicPlayerApp() {
                             Text("Pretraži pjesme...", color = SecondaryText)
                         },
                         leadingIcon = {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = NeonRed
-                            )
+                            Icon(Icons.Default.Search, null, tint = NeonRed)
                         },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -246,7 +192,6 @@ fun MusicPlayerApp() {
                     )
 
                     Spacer(Modifier.height(10.dp))
-
                     Text(
                         "${tracks.size} pjesama na uređaju",
                         color = SecondaryText,
@@ -257,34 +202,27 @@ fun MusicPlayerApp() {
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        items(filteredTracks) { track ->
-
+                        items<MusicTrack>(
+                            items = filteredTracks,
+                            key = { it.id }
+                        ) { track ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        CardColor,
-                                        RoundedCornerShape(12.dp)
-                                    )
+                                    .background(CardColor, RoundedCornerShape(12.dp))
                                     .clickable {
-                                        playerManager.playTrack(
-                                            track,
-                                            tracks
-                                        )
+                                        playerManager.playTrack(track, tracks)
                                     }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-
                                 Icon(
                                     Icons.Default.MusicNote,
-                                    contentDescription = null,
+                                    null,
                                     tint = NeonRed,
                                     modifier = Modifier.size(30.dp)
                                 )
-
                                 Spacer(Modifier.width(12.dp))
-
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         track.title,
@@ -293,7 +231,6 @@ fun MusicPlayerApp() {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-
                                     Text(
                                         track.artist,
                                         color = SecondaryText,
@@ -301,10 +238,9 @@ fun MusicPlayerApp() {
                                         maxLines = 1
                                     )
                                 }
-
                                 Icon(
                                     Icons.Default.PlayArrow,
-                                    contentDescription = "Reproducir",
+                                    null,
                                     tint = NeonRed
                                 )
                             }
@@ -313,14 +249,8 @@ fun MusicPlayerApp() {
                 }
 
                 1 -> {
-                    Text(
-                        "INTERNETSKI RADIO",
-                        color = NeonRed,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("INTERNETSKI RADIO", color = NeonRed, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(20.dp))
-
                     Text(
                         "Radio katalog ćemo povezati u sljedećem koraku.",
                         color = SecondaryText
@@ -328,23 +258,18 @@ fun MusicPlayerApp() {
                 }
 
                 2 -> {
-                    Text(
-                        "OMILJENO",
-                        color = NeonRed,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("OMILJENO", color = NeonRed, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(15.dp))
 
-                    val favorites = tracks.filter {
-                        FavoritesManager.isFavorite(
-                            context,
-                            it.id.toString()
-                        )
+                    val favorites: List<MusicTrack> = tracks.filter { track ->
+                        FavoritesManager.isFavorite(context, track.id.toString())
                     }
 
                     LazyColumn {
-                        items(favorites) { track ->
+                        items<MusicTrack>(
+                            items = favorites,
+                            key = { it.id }
+                        ) { track ->
                             Text(
                                 "${track.title} – ${track.artist}",
                                 color = Color.White,
@@ -360,14 +285,8 @@ fun MusicPlayerApp() {
                 }
 
                 3 -> {
-                    Text(
-                        "MOJE PLAYLISTE",
-                        color = NeonRed,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("MOJE PLAYLISTE", color = NeonRed, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(15.dp))
-
                     Text(
                         "Upravljanje playlistama povezujemo u sljedećoj fazi.",
                         color = SecondaryText
@@ -375,41 +294,20 @@ fun MusicPlayerApp() {
                 }
 
                 4 -> {
-                    Text(
-                        "POSTAVKE",
-                        color = NeonRed,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("POSTAVKE", color = NeonRed, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(20.dp))
-
-                    Text(
-                        "Music Player Pro V2",
-                        color = Color.White,
-                        fontSize = 18.sp
-                    )
-
-                    Text(
-                        "Verzija 1.0",
-                        color = SecondaryText
-                    )
-
+                    Text("Music Player Pro V2", color = Color.White, fontSize = 18.sp)
+                    Text("Verzija 1.0", color = SecondaryText)
                     Spacer(Modifier.height(20.dp))
-
-                    Text(
-                        "Premium crveni neon dizajn",
-                        color = NeonRed
-                    )
+                    Text("Premium crveni neon dizajn", color = NeonRed)
                 }
             }
 
             if (selectedTab == 0) {
-
                 HorizontalDivider(
                     color = Color.DarkGray,
                     modifier = Modifier.padding(vertical = 10.dp)
                 )
-
                 Text(
                     "NOW PLAYING",
                     color = NeonRed,
@@ -423,13 +321,8 @@ fun MusicPlayerApp() {
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    AnimatedEqualizer(
-                        isPlaying = isPlaying
-                    )
-
+                    AnimatedEqualizer(isPlaying)
                     Spacer(Modifier.width(12.dp))
-
                     Column(Modifier.weight(1f)) {
                         Text(
                             currentTitle,
@@ -438,7 +331,6 @@ fun MusicPlayerApp() {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-
                         Text(
                             currentArtist,
                             color = SecondaryText,
@@ -450,24 +342,13 @@ fun MusicPlayerApp() {
                     IconButton(onClick = {
                         val item = playerManager.getCurrentMediaItem()
                         val id = item?.mediaId?.toLongOrNull()
-
                         val track = tracks.find { it.id == id }
 
                         if (track != null) {
-                            if (FavoritesManager.isFavorite(
-                                    context,
-                                    track.id.toString()
-                                )
-                            ) {
-                                FavoritesManager.remove(
-                                    context,
-                                    track.id.toString()
-                                )
+                            if (FavoritesManager.isFavorite(context, track.id.toString())) {
+                                FavoritesManager.remove(context, track.id.toString())
                             } else {
-                                FavoritesManager.add(
-                                    context,
-                                    track.id.toString()
-                                )
+                                FavoritesManager.add(context, track.id.toString())
                             }
                         }
                     }) {
@@ -480,13 +361,8 @@ fun MusicPlayerApp() {
                 }
 
                 Slider(
-                    value = currentPosition.coerceIn(
-                        0f,
-                        duration.coerceAtLeast(1f)
-                    ),
-                    onValueChange = {
-                        currentPosition = it
-                    },
+                    value = currentPosition.coerceIn(0f, duration.coerceAtLeast(1f)),
+                    onValueChange = { currentPosition = it },
                     onValueChangeFinished = {
                         playerManager.seekTo(currentPosition.toLong())
                     },
@@ -507,7 +383,6 @@ fun MusicPlayerApp() {
                         color = SecondaryText,
                         fontSize = 11.sp
                     )
-
                     Text(
                         formatPlayerTime(duration.toLong()),
                         color = SecondaryText,
@@ -522,24 +397,21 @@ fun MusicPlayerApp() {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     IconButton(onClick = {
                         isShuffle = !isShuffle
                         playerManager.setShuffle(isShuffle)
                     }) {
                         Icon(
                             Icons.Default.Shuffle,
-                            contentDescription = "Shuffle",
+                            null,
                             tint = if (isShuffle) NeonRed else SecondaryText
                         )
                     }
 
-                    IconButton(onClick = {
-                        playerManager.previous()
-                    }) {
+                    IconButton(onClick = { playerManager.previous() }) {
                         Icon(
                             Icons.Default.SkipPrevious,
-                            contentDescription = "Prethodna",
+                            null,
                             tint = Color.White,
                             modifier = Modifier.size(32.dp)
                         )
@@ -555,19 +427,16 @@ fun MusicPlayerApp() {
                         shape = CircleShape
                     ) {
                         Icon(
-                            if (isPlaying) Icons.Default.Pause
-                            else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            "Play/Pause",
                             modifier = Modifier.size(34.dp)
                         )
                     }
 
-                    IconButton(onClick = {
-                        playerManager.next()
-                    }) {
+                    IconButton(onClick = { playerManager.next() }) {
                         Icon(
                             Icons.Default.SkipNext,
-                            contentDescription = "Sljedeća",
+                            null,
                             tint = Color.White,
                             modifier = Modifier.size(32.dp)
                         )
@@ -579,7 +448,7 @@ fun MusicPlayerApp() {
                     }) {
                         Icon(
                             Icons.Default.Repeat,
-                            contentDescription = "Repeat",
+                            null,
                             tint = if (repeatMode != 0) NeonRed else SecondaryText
                         )
                     }
@@ -591,7 +460,6 @@ fun MusicPlayerApp() {
 
 @Composable
 private fun AnimatedEqualizer(isPlaying: Boolean) {
-
     val transition = rememberInfiniteTransition(label = "equalizer")
 
     val bars = (0..4).map { index ->
@@ -599,9 +467,7 @@ private fun AnimatedEqualizer(isPlaying: Boolean) {
             initialValue = 5f,
             targetValue = if (isPlaying) 25f + index * 3f else 5f,
             animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = 350 + index * 120
-                ),
+                animation = tween(durationMillis = 350 + index * 120),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "bar$index"

@@ -2,72 +2,68 @@ package com.musicplayerpro.v2
 
 import android.content.Context
 
-class FavoritesManager(context: Context) {
+object FavoritesManager {
 
-    private val preferences = context.getSharedPreferences(
-        "music_player_favorites",
-        Context.MODE_PRIVATE
-    )
+    private const val PREFS = "music_player_favorites"
+    private const val TRACKS = "favorite_tracks"
+    private const val RADIO = "favorite_radio"
 
-    // LOCAL MUSIC FAVORITES
+    private fun getPrefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun addTrack(track: MusicTrack) {
-        val favorites = getTrackIds().toMutableSet()
-        favorites.add(track.id.toString())
+    fun add(context: Context, trackId: String) {
+        val favorites = getTrackIds(context).toMutableSet()
+        favorites.add(trackId)
 
-        preferences.edit()
-            .putStringSet("tracks", favorites)
+        getPrefs(context).edit()
+            .putStringSet(TRACKS, favorites)
             .apply()
     }
 
-    fun removeTrack(track: MusicTrack) {
-        val favorites = getTrackIds().toMutableSet()
-        favorites.remove(track.id.toString())
+    fun remove(context: Context, trackId: String) {
+        val favorites = getTrackIds(context).toMutableSet()
+        favorites.remove(trackId)
 
-        preferences.edit()
-            .putStringSet("tracks", favorites)
+        getPrefs(context).edit()
+            .putStringSet(TRACKS, favorites)
             .apply()
     }
 
-    fun isTrackFavorite(track: MusicTrack): Boolean {
-        return getTrackIds().contains(track.id.toString())
+    fun isFavorite(context: Context, trackId: String): Boolean {
+        return trackId in getTrackIds(context)
     }
 
-    fun getTrackIds(): Set<String> {
-        return preferences.getStringSet(
-            "tracks",
-            emptySet()
-        )?.toSet() ?: emptySet()
+    fun getTrackIds(context: Context): Set<String> {
+        return getPrefs(context)
+            .getStringSet(TRACKS, emptySet())
+            ?.toSet() ?: emptySet()
     }
 
-    // RADIO FAVORITES
+    fun addRadio(context: Context, stationId: String) {
+        val favorites = getRadioIds(context).toMutableSet()
+        favorites.add(stationId)
 
-    fun addRadio(station: RadioStation) {
-        val favorites = getRadioIds().toMutableSet()
-        favorites.add(station.id)
-
-        preferences.edit()
-            .putStringSet("radio", favorites)
+        getPrefs(context).edit()
+            .putStringSet(RADIO, favorites)
             .apply()
     }
 
-    fun removeRadio(station: RadioStation) {
-        val favorites = getRadioIds().toMutableSet()
-        favorites.remove(station.id)
+    fun removeRadio(context: Context, stationId: String) {
+        val favorites = getRadioIds(context).toMutableSet()
+        favorites.remove(stationId)
 
-        preferences.edit()
-            .putStringSet("radio", favorites)
+        getPrefs(context).edit()
+            .putStringSet(RADIO, favorites)
             .apply()
     }
 
-    fun isRadioFavorite(station: RadioStation): Boolean {
-        return getRadioIds().contains(station.id)
+    fun isRadioFavorite(context: Context, stationId: String): Boolean {
+        return stationId in getRadioIds(context)
     }
 
-    fun getRadioIds(): Set<String> {
-        return preferences.getStringSet(
-            "radio",
-            emptySet()
-        )?.toSet() ?: emptySet()
+    fun getRadioIds(context: Context): Set<String> {
+        return getPrefs(context)
+            .getStringSet(RADIO, emptySet())
+            ?.toSet() ?: emptySet()
     }
 }

@@ -13,10 +13,11 @@
         android:maxSdkVersion="32" />
 
     <application
-        android:allowBackup="true"
-        android:label="Music Player Pro"
-        android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        
+        android:icon="@drawable/music_player_logo"
+android:roundIcon="@drawable/music_player_logo"
+        
+    
 
         <activity
             android:name=".MainActivity"

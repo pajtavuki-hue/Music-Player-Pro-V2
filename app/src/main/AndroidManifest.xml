@@ -11,9 +11,8 @@
 
 <application
     android:icon="@mipmap/ic_launcher"
-    android:roundIcon="@mipmap/ic_launcher"
-    android:label="Music Player Pro"
-    android:usesCleartextTraffic="true">
+android:roundIcon="@mipmap/ic_launcher_round"
+android:label="Music Player Pro V2"
 
     <activity
         android:name=".MainActivity"
